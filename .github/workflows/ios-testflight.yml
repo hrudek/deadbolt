@@ -7,7 +7,7 @@
 #   IOS_BUNDLE_ID        app bundle ID; extensions get .autofill/.safari/.controls,
 #                        the App Group is group.<IOS_BUNDLE_ID>
 #   APPLE_TEAM_ID        10-character team ID
-#   MACOS_BUILD_RUNNER   optional runner label (default xcode-27)
+#   MACOS_BUILD_RUNNER   optional runner label (default macos-26)
 # Repository secrets:
 #   ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_BASE64   App Store Connect API key (.p8, base64)
 #   IOS_CERTIFICATE_P12_BASE64, IOS_CERTIFICATE_PASSWORD  Apple Distribution identity
@@ -35,7 +35,7 @@ concurrency:
 jobs:
   testflight:
     if: github.repository != 'anomalyco/deadbolt'
-    runs-on: ${{ vars.MACOS_BUILD_RUNNER || 'xcode-27' }}
+    runs-on: ${{ vars.MACOS_BUILD_RUNNER || 'macos-26' }}
     timeout-minutes: 150
     env:
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
