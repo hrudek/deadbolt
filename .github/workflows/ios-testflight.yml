@@ -51,15 +51,25 @@ jobs:
           [[ $BUNDLE_ID =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || { echo "::error::Set the IOS_BUNDLE_ID variable"; exit 1; }
           [[ $TEAM_ID =~ ^[A-Z0-9]{10}$ ]] || { echo "::error::Set the APPLE_TEAM_ID variable"; exit 1; }
 
+      # The app must be built with the iOS 27.1+ SDK (iPhone Duo layouts and
+      # system bars). Pick the newest installed Xcode and refuse anything older.
       - name: Select Xcode 27
         run: |
-          current=$(xcodebuild -version | awk 'NR==1{print $2}')
-          if [[ ${current%%.*} -lt 27 ]]; then
-            xcode=$(ls -d /Applications/Xcode_2[7-9]*.app 2>/dev/null | sort -V | tail -n 1)
-            [[ -n $xcode ]] || { echo "::error::No Xcode 27+ (iOS 27 SDK) on this runner: $(ls -d /Applications/Xcode*.app)"; exit 1; }
-            sudo xcode-select -s "$xcode/Contents/Developer"
-          fi
+          minimum=27.1
+          at_least() { [[ "$(printf '%s\n%s\n' "$minimum" "$1" | sort -V | head -n 1)" == "$minimum" ]]; }
+          newest='' newest_version=0
+          for app in /Applications/Xcode*.app; do
+            [[ -d $app && ! -L $app ]] || continue
+            v=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" 2>/dev/null) || continue
+            if [[ "$(printf '%s\n%s\n' "$newest_version" "$v" | sort -V | tail -n 1)" == "$v" ]]; then newest=$app newest_version=$v; fi
+          done
+          echo "Installed: $(ls -d /Applications/Xcode*.app | tr '\n' ' ')"
+          at_least "$newest_version" || { echo "::error::Needs Xcode $minimum+; newest here is $newest_version"; exit 1; }
+          sudo xcode-select -s "$newest/Contents/Developer"
           xcodebuild -version
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          at_least "$sdk" || { echo "::error::Needs the iOS $minimum+ SDK; got $sdk"; exit 1; }
+          echo "Building with Xcode $newest_version, iOS SDK $sdk" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install tools
         run: |
